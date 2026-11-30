@@ -1,0 +1,50 @@
+name: Buscar ofertas
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # cada 15 minutos (hora UTC). GitHub puede retrasarlo unos minutos.
+  workflow_dispatch:          # botón "Run workflow" para correrlo a mano
+
+permissions:
+  contents: write             # necesario para guardar ofertas_vistas.json en el repositorio
+
+concurrency:
+  group: ofertas              # nunca corren dos revisiones a la vez
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v5
+
+      - name: Instalar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar librerías
+        run: pip install -r requirements.txt
+
+      - name: Buscar ofertas y avisar por Telegram
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: python -u ofertas.py --una-vez
+
+      - name: Guardar las ofertas vistas
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ofertas_vistas.json
+          if git diff --cached --quiet; then
+            echo "No hay ofertas nuevas que guardar."
+          else
+            git commit -m "Actualizar ofertas vistas"
+            git pull --rebase
+            git push
+          fi

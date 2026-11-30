@@ -1,0 +1,5 @@
+# Nunca subir datos de Telegram ni archivos temporales
+ofertas_telegram.json
+telegram_local.json
+*.tmp
+__pycache__/
